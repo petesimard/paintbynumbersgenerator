@@ -59,6 +59,9 @@ async function rasterizeSvg(svgString: string, format: "png" | "jpg", quality?: 
 }
 
 async function main() {
+    const startTime = Date.now();
+    console.log("Starting paint-by-numbers generation...");
+
     const args = minimist(process.argv.slice(2));
     const imagePath = args.i;
     const svgPath = args.o;
@@ -115,6 +118,7 @@ async function main() {
     }
 
     console.log("Running k-means clustering");
+    const kmeansStartTime = Date.now();
     const cKmeans = canvas.createCanvas(imgData.width, imgData.height);
     const ctxKmeans = cKmeans.getContext("2d")!;
     ctxKmeans.fillStyle = "white";
@@ -126,57 +130,84 @@ async function main() {
         const progress = (100 - (kmeans.currentDeltaDistanceDifference > 100 ? 100 : kmeans.currentDeltaDistanceDifference)) / 100;
         ctxKmeans.putImageData(kmeansImgData, 0, 0);
     });
+    const kmeansEndTime = Date.now();
+    console.log(`K-means clustering completed in ${kmeansEndTime - kmeansStartTime}ms`);
 
     const colormapResult = ColorReducer.createColorMap(kmeansImgData);
 
     let facetResult = new FacetResult();
     if (typeof settings.narrowPixelStripCleanupRuns === "undefined" || settings.narrowPixelStripCleanupRuns === 0) {
         console.log("Creating facets");
+        const facetsStartTime = Date.now();
         facetResult = await FacetCreator.getFacets(imgData.width, imgData.height, colormapResult.imgColorIndices, (progress) => {
             // progress
         });
+        const facetsEndTime = Date.now();
+        console.log(`Facet creation completed in ${facetsEndTime - facetsStartTime}ms`);
 
         console.log("Reducing facets");
+        const reduceStartTime = Date.now();
         await FacetReducer.reduceFacets(settings.removeFacetsSmallerThanNrOfPoints, settings.removeFacetsFromLargeToSmall, settings.maximumNumberOfFacets, colormapResult.colorsByIndex, facetResult, colormapResult.imgColorIndices, (progress) => {
             // progress
         });
+        const reduceEndTime = Date.now();
+        console.log(`Facet reduction completed in ${reduceEndTime - reduceStartTime}ms`);
     } else {
         for (let run = 0; run < settings.narrowPixelStripCleanupRuns; run++) {
             console.log("Removing narrow pixels run #" + (run + 1));
+            const narrowPixelStartTime = Date.now();
             // clean up narrow pixel strips
             await ColorReducer.processNarrowPixelStripCleanup(colormapResult);
+            const narrowPixelEndTime = Date.now();
+            console.log(`Narrow pixel cleanup run #${run + 1} completed in ${narrowPixelEndTime - narrowPixelStartTime}ms`);
 
             console.log("Creating facets");
+            const facetsStartTime = Date.now();
             facetResult = await FacetCreator.getFacets(imgData.width, imgData.height, colormapResult.imgColorIndices, (progress) => {
                 // progress
             });
+            const facetsEndTime = Date.now();
+            console.log(`Facet creation completed in ${facetsEndTime - facetsStartTime}ms`);
 
             console.log("Reducing facets");
+            const reduceStartTime = Date.now();
             await FacetReducer.reduceFacets(settings.removeFacetsSmallerThanNrOfPoints, settings.removeFacetsFromLargeToSmall, settings.maximumNumberOfFacets, colormapResult.colorsByIndex, facetResult, colormapResult.imgColorIndices, (progress) => {
                 // progress
             });
+            const reduceEndTime = Date.now();
+            console.log(`Facet reduction completed in ${reduceEndTime - reduceStartTime}ms`);
 
             // the colormapResult.imgColorIndices get updated as the facets are reduced, so just do a few runs of pixel cleanup
         }
     }
 
     console.log("Build border paths");
+    const borderPathsStartTime = Date.now();
     await FacetBorderTracer.buildFacetBorderPaths(facetResult, (progress) => {
         // progress
     });
+    const borderPathsEndTime = Date.now();
+    console.log(`Border path building completed in ${borderPathsEndTime - borderPathsStartTime}ms`);
 
     console.log("Build border path segments");
+    const borderSegmentsStartTime = Date.now();
     await FacetBorderSegmenter.buildFacetBorderSegments(facetResult, settings.nrOfTimesToHalveBorderSegments, (progress) => {
         // progress
     });
+    const borderSegmentsEndTime = Date.now();
+    console.log(`Border segment building completed in ${borderSegmentsEndTime - borderSegmentsStartTime}ms`);
 
     console.log("Determine label placement");
+    const labelPlacementStartTime = Date.now();
     await FacetLabelPlacer.buildFacetLabelBounds(facetResult, (progress) => {
         // progress
     });
+    const labelPlacementEndTime = Date.now();
+    console.log(`Label placement completed in ${labelPlacementEndTime - labelPlacementStartTime}ms`);
 
     for (const profile of settings.outputProfiles) {
         console.log("Generating output for " + profile.name);
+        const outputStartTime = Date.now();
 
         if (typeof profile.filetype === "undefined") {
             profile.filetype = "svg";
@@ -195,9 +226,13 @@ async function main() {
             const imageBuffer = await rasterizeSvg(svgString, "jpg", profile.filetypeQuality);
             fs.writeFileSync(svgProfilePath, imageBuffer);
         }
+
+        const outputEndTime = Date.now();
+        console.log(`Output generation for ${profile.name} completed in ${outputEndTime - outputStartTime}ms`);
     }
 
     console.log("Generating palette info");
+    const paletteStartTime = Date.now();
     const palettePath = path.join(path.dirname(svgPath), path.basename(svgPath).substr(0, path.basename(svgPath).length - path.extname(svgPath).length) + ".json");
 
     const colorFrequency: number[] = [];
@@ -229,6 +264,12 @@ async function main() {
     }), null, 2);
 
     fs.writeFileSync(palettePath, paletteInfo);
+    const paletteEndTime = Date.now();
+    console.log(`Palette generation completed in ${paletteEndTime - paletteStartTime}ms`);
+
+    const endTime = Date.now();
+    const totalTime = endTime - startTime;
+    console.log(`Total runtime: ${totalTime}ms (${(totalTime / 1000).toFixed(2)}s)`);
 }
 
 async function createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 60, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null) {
