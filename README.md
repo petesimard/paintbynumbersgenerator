@@ -74,10 +74,21 @@ There are also output profiles that you can define to output the result to svg, 
             "svgFontColor": "#333",
             "filetype": "jpg",
             "filetypeQuality": 80
+        },
+        {
+            "name": "highlight",
+            "svgShowLabels": false,
+            "svgFillFacets": true,
+            "svgShowBorders": false,
+            "svgSizeMultiplier": 3,
+            "svgFontSize": 50,
+            "svgFontColor": "#333",
+            "svgColorHighlight": true,
+            "filetype": "svg"
         }
     ]
 ```
-This defines 3 output profiles. The "full" profile shows labels, fills the facets and shows the borders with a 3x size multiplier, font size weight of 50, color of #333 and output to a png image. The bordersLabels profile outputs to a svg file without filling facets and jpgtest outputs to a jpg file with jpg quality setting  of 80.
+This defines 4 output profiles. The "full" profile shows labels, fills the facets and shows the borders with a 3x size multiplier, font size weight of 50, color of #333 and output to a png image. The bordersLabels profile outputs to a svg file without filling facets and jpgtest outputs to a jpg file with jpg quality setting  of 80. The highlight profile demonstrates the `svgColorHighlight` option, which emits one image per palette index and draws a bright yellow outline around the facets that match that index.
 
 The CLI version also outputs a json file that gives more information about the palette, which colors are used and in what quantity, e.g.:
 ```

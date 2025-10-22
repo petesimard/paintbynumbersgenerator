@@ -44,6 +44,17 @@
             "svgFontColor": "#333",
             "filetype": "jpg",
             "filetypeQuality": 80
+        },
+        {
+            "name": "highlight",
+            "svgShowLabels": false,
+            "svgFillFacets": true,
+            "svgShowBorders": false,
+            "svgSizeMultiplier": 3,
+            "svgFontSize": 50,
+            "svgFontColor": "#333",
+            "svgColorHighlight": true,
+            "filetype": "svg"
         }
     ]
 }

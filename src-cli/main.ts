@@ -23,6 +23,8 @@ class CLISettingsOutputProfile {
     public svgFontSize: number = 60;
     public svgFontColor: string = "black";
 
+    public svgColorHighlight: boolean = false;
+
     public filetype: "svg" | "png" | "jpg" = "svg";
     public filetypeQuality: number = 95;
 }
@@ -213,18 +215,56 @@ async function main() {
             profile.filetype = "svg";
         }
 
-        const svgProfilePath = path.join(path.dirname(svgPath), path.basename(svgPath).substr(0, path.basename(svgPath).length - path.extname(svgPath).length) + "-" + profile.name) + "." + profile.filetype;
-        const svgString = await createSVG(facetResult, colormapResult.colorsByIndex, profile.svgSizeMultiplier, profile.svgFillFacets, profile.svgShowBorders, profile.svgShowLabels, profile.svgFontSize, profile.svgFontColor);
+        const svgBasePath = path.join(path.dirname(svgPath), path.basename(svgPath).substr(0, path.basename(svgPath).length - path.extname(svgPath).length) + "-" + profile.name);
+        const writeProfileOutput = async (outputBasePath: string, svgString: string) => {
+            const fullPath = `${outputBasePath}.${profile.filetype}`;
+            if (profile.filetype === "svg") {
+                fs.writeFileSync(fullPath, svgString);
+            } else if (profile.filetype === "png") {
+                const imageBuffer = await rasterizeSvg(svgString, "png");
+                fs.writeFileSync(fullPath, imageBuffer);
+            } else if (profile.filetype === "jpg") {
+                const imageBuffer = await rasterizeSvg(svgString, "jpg", profile.filetypeQuality);
+                fs.writeFileSync(fullPath, imageBuffer);
+            }
+        };
 
-        if (profile.filetype === "svg") {
-            fs.writeFileSync(svgProfilePath, svgString);
-        } else if (profile.filetype === "png") {
+        if (profile.svgColorHighlight) {
+            const highlightIndices = new Set<number>();
+            for (const facet of facetResult.facets) {
+                if (facet !== null) {
+                    highlightIndices.add(facet.color);
+                }
+            }
 
-            const imageBuffer = await rasterizeSvg(svgString, "png");
-            fs.writeFileSync(svgProfilePath, imageBuffer);
-        } else if (profile.filetype === "jpg") {
-            const imageBuffer = await rasterizeSvg(svgString, "jpg", profile.filetypeQuality);
-            fs.writeFileSync(svgProfilePath, imageBuffer);
+            const sortedHighlightIndices = Array.from(highlightIndices).sort((a, b) => a - b);
+            for (const colorIndex of sortedHighlightIndices) {
+                const highlightSvgString = await createSVG(
+                    facetResult,
+                    colormapResult.colorsByIndex,
+                    profile.svgSizeMultiplier,
+                    profile.svgFillFacets,
+                    profile.svgShowBorders,
+                    profile.svgShowLabels,
+                    profile.svgFontSize,
+                    profile.svgFontColor,
+                    null,
+                    colorIndex
+                );
+                await writeProfileOutput(`${svgBasePath}-highlight-${colorIndex}`, highlightSvgString);
+            }
+        } else {
+            const svgString = await createSVG(
+                facetResult,
+                colormapResult.colorsByIndex,
+                profile.svgSizeMultiplier,
+                profile.svgFillFacets,
+                profile.svgShowBorders,
+                profile.svgShowLabels,
+                profile.svgFontSize,
+                profile.svgFontColor
+            );
+            await writeProfileOutput(svgBasePath, svgString);
         }
 
         const outputEndTime = Date.now();
@@ -272,7 +312,18 @@ async function main() {
     console.log(`Total runtime: ${totalTime}ms (${(totalTime / 1000).toFixed(2)}s)`);
 }
 
-async function createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 60, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null) {
+async function createSVG(
+    facetResult: FacetResult,
+    colorsByIndex: RGB[],
+    sizeMultiplier: number,
+    fill: boolean,
+    stroke: boolean,
+    addColorLabels: boolean,
+    fontSize: number = 60,
+    fontColor: string = "black",
+    onUpdate: ((progress: number) => void) | null = null,
+    highlightColorIndex: number | null = null
+) {
 
     let svgString = "";
     const xmlns = "http://www.w3.org/2000/svg";
@@ -311,6 +362,9 @@ async function createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMul
                 data += "Q " + (midpointX * sizeMultiplier) + " " + (midpointY * sizeMultiplier) + " " + (newpath[i].x * sizeMultiplier) + " " + (newpath[i].y * sizeMultiplier) + " ";
             }
 
+            const pathData = data.trim();
+            const isHighlightedFacet = highlightColorIndex !== null && f.color === highlightColorIndex;
+
             let svgStroke = "";
             if (stroke) {
                 svgStroke = "#000";
@@ -329,7 +383,7 @@ async function createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMul
                 svgFill = "none";
             }
 
-            svgPathString = `<path data-facetId="${f.id}" d="${data}" `;
+            svgPathString = `<path data-facetId="${f.id}" d="${pathData}" `;
 
             svgPathString += `style="`;
             svgPathString += `fill: ${svgFill};`;
@@ -343,6 +397,11 @@ async function createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMul
             svgPathString += `</path>`;
 
             svgString += svgPathString;
+
+            if (isHighlightedFacet) {
+                const highlightStrokeWidth = Math.max(6, Math.ceil(sizeMultiplier * 3));
+                svgString += `<path data-facetId="${f.id}-highlight" d="${pathData}" style="fill: none; stroke: #ffff00; stroke-width:${highlightStrokeWidth}px; stroke-linejoin:round; stroke-linecap:round;"></path>`;
+            }
 
             // add the color labels if necessary. I mean, this is the whole idea behind the paint by numbers part
             // so I don't know why you would hide them
