@@ -1,0 +1,42 @@
+[
+  {
+    "areaPercentage": 0.5018485655131618,
+    "color": [
+      252,
+      252,
+      252
+    ],
+    "frequency": 156101,
+    "index": 0
+  },
+  {
+    "areaPercentage": 0.10084487481192855,
+    "color": [
+      0,
+      160,
+      232
+    ],
+    "frequency": 31368,
+    "index": 1
+  },
+  {
+    "areaPercentage": 0.18611357586512867,
+    "color": [
+      32,
+      176,
+      76
+    ],
+    "frequency": 57891,
+    "index": 2
+  },
+  {
+    "areaPercentage": 0.211192983809781,
+    "color": [
+      235,
+      28,
+      36
+    ],
+    "frequency": 65692,
+    "index": 3
+  }
+]

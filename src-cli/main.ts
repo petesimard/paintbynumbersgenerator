@@ -1,6 +1,6 @@
 import * as canvas from "canvas";
 import * as fs from "fs";
-import * as minimist from "minimist";
+import minimist from "minimist";
 import * as path from "path";
 import * as process from "process";
 import { ColorReducer } from "../src/colorreductionmanagement";
@@ -13,8 +13,6 @@ import { FacetResult } from "../src/facetmanagement";
 import { FacetReducer } from "../src/facetReducer";
 import { Settings } from "../src/settings";
 import { Point } from "../src/structs/point";
-const svg2img = require("svg2img");
-
 class CLISettingsOutputProfile {
     public name: string = "";
     public svgShowLabels: boolean = true;
@@ -33,6 +31,31 @@ class CLISettings extends Settings {
 
     public outputProfiles: CLISettingsOutputProfile[] = [];
 
+}
+
+async function rasterizeSvg(svgString: string, format: "png" | "jpg", quality?: number) {
+    const svgBuffer = Buffer.from(svgString);
+    const svgImage = await canvas.loadImage(svgBuffer);
+    const width = Math.ceil(svgImage.width);
+    const height = Math.ceil(svgImage.height);
+    const outputCanvas = canvas.createCanvas(width, height);
+    const outputContext = outputCanvas.getContext("2d");
+
+    if (format === "jpg") {
+        outputContext.fillStyle = "#ffffff";
+        outputContext.fillRect(0, 0, width, height);
+    } else {
+        outputContext.clearRect(0, 0, width, height);
+    }
+
+    outputContext.drawImage(svgImage, 0, 0, width, height);
+
+    if (format === "jpg") {
+        const normalizedQuality = typeof quality === "number" ? Math.max(0, Math.min(1, quality / 100)) : 0.95;
+        return outputCanvas.toBuffer("image/jpeg", { quality: normalizedQuality });
+    }
+
+    return outputCanvas.toBuffer("image/png");
 }
 
 async function main() {
@@ -60,7 +83,7 @@ async function main() {
     const c = canvas.createCanvas(img.width, img.height);
     const ctx = c.getContext("2d");
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    let imgData = ctx.getImageData(0, 0, c.width, c.height);
+    let imgData = ctx.getImageData(0, 0, c.width, c.height) as unknown as ImageData;
 
     // resize if required
     if (settings.resizeImageIfTooLarge && (c.width > settings.resizeImageWidth || c.height > settings.resizeImageHeight)) {
@@ -86,7 +109,7 @@ async function main() {
         c.width = width;
         c.height = height;
         ctx.drawImage(tempCanvas, 0, 0, width, height);
-        imgData = ctx.getImageData(0, 0, c.width, c.height);
+        imgData = ctx.getImageData(0, 0, c.width, c.height) as unknown as ImageData;
 
         console.log(`Resized image to ${width}x${height}`);
     }
@@ -97,8 +120,9 @@ async function main() {
     ctxKmeans.fillStyle = "white";
     ctxKmeans.fillRect(0, 0, cKmeans.width, cKmeans.height);
 
-    const kmeansImgData = ctxKmeans.getImageData(0, 0, cKmeans.width, cKmeans.height);
-    await ColorReducer.applyKMeansClustering(imgData, kmeansImgData, ctx, settings, (kmeans) => {
+    const kmeansImgData = ctxKmeans.getImageData(0, 0, cKmeans.width, cKmeans.height) as unknown as ImageData;
+    const ctx2d = ctx as unknown as CanvasRenderingContext2D;
+    await ColorReducer.applyKMeansClustering(imgData, kmeansImgData, ctx2d, settings, (kmeans) => {
         const progress = (100 - (kmeans.currentDeltaDistanceDifference > 100 ? 100 : kmeans.currentDeltaDistanceDifference)) / 100;
         ctxKmeans.putImageData(kmeansImgData, 0, 0);
     });
@@ -165,26 +189,10 @@ async function main() {
             fs.writeFileSync(svgProfilePath, svgString);
         } else if (profile.filetype === "png") {
 
-            const imageBuffer = await new Promise<Buffer>((then, reject) => {
-                svg2img(svgString, function (error: Error, buffer: Buffer) {
-                    if (error) {
-                        reject(error);
-                    } else {
-                        then(buffer);
-                    }
-                });
-            });
+            const imageBuffer = await rasterizeSvg(svgString, "png");
             fs.writeFileSync(svgProfilePath, imageBuffer);
         } else if (profile.filetype === "jpg") {
-            const imageBuffer = await new Promise<Buffer>((then, reject) => {
-                svg2img(svgString, { format: "jpg", quality: profile.filetypeQuality }, function (error: Error, buffer: Buffer) {
-                    if (error) {
-                        reject(error);
-                    } else {
-                        then(buffer);
-                    }
-                });
-            });
+            const imageBuffer = await rasterizeSvg(svgString, "jpg", profile.filetypeQuality);
             fs.writeFileSync(svgProfilePath, imageBuffer);
         }
     }

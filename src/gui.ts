@@ -99,7 +99,11 @@ export async function process() {
         const tabsOutput = M.Tabs.getInstance(document.getElementById("tabsOutput")!);
         tabsOutput.select("output-pane");
     } catch (e) {
-        log("Error: " + e.message + " at " + e.stack);
+        if (e instanceof Error) {
+            log("Error: " + e.message + " at " + e.stack);
+        } else {
+            log("Error: " + String(e));
+        }
     }
 }
 
