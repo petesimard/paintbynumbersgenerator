@@ -1,0 +1,162 @@
+[
+  {
+    "areaPercentage": 0.11576401509165613,
+    "color": [
+      105,
+      110,
+      69
+    ],
+    "frequency": 93767,
+    "index": 0
+  },
+  {
+    "areaPercentage": 0.07895094224083439,
+    "color": [
+      86,
+      91,
+      52
+    ],
+    "frequency": 63949,
+    "index": 1
+  },
+  {
+    "areaPercentage": 0.06488523230088496,
+    "color": [
+      63,
+      69,
+      39
+    ],
+    "frequency": 52556,
+    "index": 2
+  },
+  {
+    "areaPercentage": 0.08218557403603034,
+    "color": [
+      127,
+      130,
+      81
+    ],
+    "frequency": 66569,
+    "index": 3
+  },
+  {
+    "areaPercentage": 0.01085083162136536,
+    "color": [
+      149,
+      148,
+      104
+    ],
+    "frequency": 8789,
+    "index": 4
+  },
+  {
+    "areaPercentage": 0.049598510587863465,
+    "color": [
+      180,
+      173,
+      123
+    ],
+    "frequency": 40174,
+    "index": 5
+  },
+  {
+    "areaPercentage": 0.11469979653919089,
+    "color": [
+      41,
+      48,
+      35
+    ],
+    "frequency": 92905,
+    "index": 6
+  },
+  {
+    "areaPercentage": 0.004518607774968394,
+    "color": [
+      155,
+      157,
+      160
+    ],
+    "frequency": 3660,
+    "index": 7
+  },
+  {
+    "areaPercentage": 0.13766444769279393,
+    "color": [
+      179,
+      174,
+      171
+    ],
+    "frequency": 111506,
+    "index": 8
+  },
+  {
+    "areaPercentage": 0.019881874209860935,
+    "color": [
+      229,
+      231,
+      232
+    ],
+    "frequency": 16104,
+    "index": 9
+  },
+  {
+    "areaPercentage": 0.08060035753792667,
+    "color": [
+      153,
+      178,
+      209
+    ],
+    "frequency": 65285,
+    "index": 10
+  },
+  {
+    "areaPercentage": 0.011590352402022755,
+    "color": [
+      111,
+      127,
+      144
+    ],
+    "frequency": 9388,
+    "index": 11
+  },
+  {
+    "areaPercentage": 0.04105266276864728,
+    "color": [
+      75,
+      94,
+      117
+    ],
+    "frequency": 33252,
+    "index": 12
+  },
+  {
+    "areaPercentage": 0.020336204171934262,
+    "color": [
+      60,
+      69,
+      76
+    ],
+    "frequency": 16472,
+    "index": 13
+  },
+  {
+    "areaPercentage": 0.10397612792351454,
+    "color": [
+      23,
+      28,
+      17
+    ],
+    "frequency": 84219,
+    "index": 14
+  },
+  {
+    "areaPercentage": 0.0634444631005057,
+    "color": [
+      206,
+      191,
+      145
+    ],
+    "frequency": 51389,
+    "index": 15
+  }
+]

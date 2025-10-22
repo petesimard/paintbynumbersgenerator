@@ -5,6 +5,7 @@
   "bin": "./cli-dist/src-cli/main.js",
   "scripts": {
     "build:cli": "tsc -p tsconfig.cli.json",
+    "run:cli": "npm run build:cli && node cli-dist/src-cli/main.js -i james.png -o cli-dist/james-output.svg -c src-cli/settings.json",
     "lite": "lite-server --port 10001",
     "start": "npm run lite"
   },

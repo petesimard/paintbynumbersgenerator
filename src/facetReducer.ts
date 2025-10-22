@@ -179,7 +179,7 @@ export class FacetReducer {
         for (let y: number = facet.bbox.minY; y <= facet.bbox.maxY; y++) {
             for (let x: number = facet.bbox.minX; x <= facet.bbox.maxX; x++) {
                 if (facetResult.facetMap.get(x, y) === facet.id) {
-                    console.warn(`Point ${x},${y} was reallocated to neighbours for facet ${facet.id}`);
+                    //console.warn(`Point ${x},${y} was reallocated to neighbours for facet ${facet.id}`);
                     needsToRebuild = true;
                     if (x - 1 >= 0 && facetResult.facetMap.get(x - 1, y) !== facet.id && facetResult.facets[facetResult.facetMap.get(x - 1, y)] !== null) {
                         imgColorIndices.set(x, y, facetResult.facets[facetResult.facetMap.get(x - 1, y)]!.color);
