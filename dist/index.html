@@ -341,6 +341,12 @@
                             <span>Show borders</span>
                         </label>
                     </div>
+                    <div class="col s2">
+                        <label>
+                            <input id="chkHighlightColor" type="checkbox" />
+                            <span>Highlight color</span>
+                        </label>
+                    </div>
                 </div>
                 <div class="row">
                     <div class="col s3">
@@ -372,6 +378,15 @@
                             </label>
                         </div>
                     </div>
+                    <div class="col s3">
+                        <div class="input-field">
+                            <input placeholder="Color index" id="txtHighlightColorIndex" type="number" min="0">
+                            <label for="txtHighlightColorIndex">Highlight color index
+                                <i class="material-icons tooltipped"
+                                    data-tooltip="Sets which palette index gets a yellow highlight overlay. Clicking a color swatch fills this automatically.">info</i>
+                            </label>
+                        </div>
+                    </div>
                 </div>
                 <div class="row">
                     <div id="palette" class="palette">
@@ -395,6 +410,9 @@
                     </div>
                     <div class="col s3">
                         <a class="waves-effect waves-light btn" id="btnDownloadPalettePNG">Download palette</a>
+                    </div>
+                    <div class="col s3">
+                        <a class="waves-effect waves-light btn" id="btnDownloadHighlights">Download highlights</a>
                     </div>
                 </div>
             </div>

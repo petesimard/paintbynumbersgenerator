@@ -10,7 +10,7 @@
 </head>
 
 <body>
-    <div class="container">
+    <div class="container" style="width: 95%;max-width: none;">
         <div class="row">
             <h2> Paint by number generator </h2>
             <span>Paste from clipboard (ctrl+v) to change the image (or browse for a file <input id="file" type="file"
@@ -85,10 +85,9 @@
                                         data-tooltip="The threshold delta distance of the k-means clustering to reach before stopping. Having a bigger value will speed up the clustering but may yield suboptimal clusters.">info</i>
                                 </label>
                             </div>
-                            
+
                             <div class="input-field col s2">
-                                <input id="txtRandomSeed" type="number" value="0" min="0" step="1"
-                                    class="validate">
+                                <input id="txtRandomSeed" type="number" value="0" min="0" step="1" class="validate">
                                 <label for="txtRandomSeed">Random seed
                                     <i class="material-icons tooltipped"
                                         data-tooltip="The seed to use for the random number generator to choose the initial centroids for k-means clusering. Using the same seed ensures you will get the same result every time.">info</i>
@@ -341,6 +340,12 @@
                             <span>Show borders</span>
                         </label>
                     </div>
+                    <div class="col s2">
+                        <label>
+                            <input id="chkHighlightColor" type="checkbox" />
+                            <span>Highlight color</span>
+                        </label>
+                    </div>
                 </div>
                 <div class="row">
                     <div class="col s3">
@@ -372,6 +377,15 @@
                             </label>
                         </div>
                     </div>
+                    <div class="col s3">
+                        <div class="input-field">
+                            <input placeholder="Color index" id="txtHighlightColorIndex" type="number" min="0">
+                            <label for="txtHighlightColorIndex">Highlight color index
+                                <i class="material-icons tooltipped"
+                                    data-tooltip="Sets which palette index gets a yellow highlight overlay. Clicking a color swatch fills this automatically.">info</i>
+                            </label>
+                        </div>
+                    </div>
                 </div>
                 <div class="row">
                     <div id="palette" class="palette">
@@ -395,6 +409,9 @@
                     </div>
                     <div class="col s3">
                         <a class="waves-effect waves-light btn" id="btnDownloadPalettePNG">Download palette</a>
+                    </div>
+                    <div class="col s3">
+                        <a class="waves-effect waves-light btn" id="btnDownloadHighlights">Download highlights</a>
                     </div>
                 </div>
             </div>

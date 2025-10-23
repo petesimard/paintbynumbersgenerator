@@ -293,7 +293,18 @@ export class GUIProcessManager {
     /**
      *  Creates a vector based SVG image of the facets with the given configuration
      */
-    public static async createSVG(facetResult: FacetResult, colorsByIndex: RGB[], sizeMultiplier: number, fill: boolean, stroke: boolean, addColorLabels: boolean, fontSize: number = 50, fontColor: string = "black", onUpdate: ((progress: number) => void) | null = null) {
+    public static async createSVG(
+        facetResult: FacetResult,
+        colorsByIndex: RGB[],
+        sizeMultiplier: number,
+        fill: boolean,
+        stroke: boolean,
+        addColorLabels: boolean,
+        fontSize: number = 50,
+        fontColor: string = "black",
+        onUpdate: ((progress: number) => void) | null = null,
+        highlightColorIndex: number | null = null
+    ) {
         const xmlns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(xmlns, "svg");
         svg.setAttribute("width", sizeMultiplier * facetResult.width + "");
@@ -334,9 +345,11 @@ export class GUIProcessManager {
                 }
                 data += "Z";
 
+                const pathData = data;
+
                 svgPath.setAttribute("data-facetId", f.id + "");
                 // Set path's data
-                svgPath.setAttribute("d", data);
+                svgPath.setAttribute("d", pathData);
 
                 if (stroke) {
                     svgPath.style.stroke = "#000";
@@ -356,6 +369,19 @@ export class GUIProcessManager {
                 }
 
                 svg.appendChild(svgPath);
+
+                if (highlightColorIndex !== null && f.color === highlightColorIndex) {
+                    const highlightPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    highlightPath.setAttribute("data-highlightFacetId", f.id + "");
+                    highlightPath.setAttribute("d", pathData);
+                    highlightPath.style.fill = "none";
+                    highlightPath.style.stroke = "#ffff00";
+                    highlightPath.style.strokeWidth = Math.max(2, Math.ceil(sizeMultiplier)) + "px";
+                    highlightPath.style.strokeLinejoin = "round";
+                    highlightPath.style.strokeLinecap = "round";
+                    highlightPath.style.pointerEvents = "none";
+                    svg.appendChild(highlightPath);
+                }
 
                 /*  for (const seg of f.borderSegments) {
                       const svgSegPath = document.createElementNS("http://www.w3.org/2000/svg", "path");

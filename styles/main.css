@@ -18,9 +18,11 @@
     0% {
         background-color: #FFF;
     }
+
     50% {
         background-color: #CCFFC6;
     }
+
     100% {
         background-color: #FFF;
     }
@@ -39,8 +41,12 @@
     text-shadow: #FFF 0px 0px 5px;
 }
 
-.collection-item > .row {
-    margin-bottom:0px;
+.palette .color.highlighted {
+    box-shadow: 0 0 0 3px #ffff00;
+}
+
+.collection-item>.row {
+    margin-bottom: 0px;
 }
 
 #input-pane {

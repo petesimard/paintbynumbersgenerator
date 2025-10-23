@@ -2,7 +2,7 @@
  * Module that provides function the GUI uses and updates the DOM accordingly
  */
 
-import { CancellationToken, IMap, RGB } from "./common";
+import { CancellationToken, delay, IMap, RGB } from "./common";
 import { GUIProcessManager, ProcessResult } from "./guiprocessmanager";
 import { ClusteringColorSpace, Settings } from "./settings";
 
@@ -119,6 +119,17 @@ export async function updateOutput() {
 
         const fontColor = $("#txtLabelFontColor").val() + "";
 
+        let highlightColorIndex: number | null = null;
+        const highlightEnabled = $("#chkHighlightColor").prop("checked");
+        if (highlightEnabled) {
+            const parsedHighlightIndex = parseInt($("#txtHighlightColorIndex").val() + "");
+            if (!isNaN(parsedHighlightIndex) && parsedHighlightIndex >= 0 && parsedHighlightIndex < processResult.colorsByIndex.length) {
+                highlightColorIndex = parsedHighlightIndex;
+            } else if (!isNaN(parsedHighlightIndex)) {
+                log("Highlight color index out of range, ignoring highlight request.");
+            }
+        }
+
         $("#statusSVGGenerate").css("width", "0%");
 
         $(".status.SVGGenerate").removeClass("complete");
@@ -127,20 +138,21 @@ export async function updateOutput() {
         const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, (progress) => {
             if (cancellationToken.isCancelled) { throw new Error("Cancelled"); }
             $("#statusSVGGenerate").css("width", Math.round(progress * 100) + "%");
-        });
+        }, highlightColorIndex);
         $("#svgContainer").empty().append(svg);
-        $("#palette").empty().append(createPaletteHtml(processResult.colorsByIndex));
+        $("#palette").empty().append(createPaletteHtml(processResult.colorsByIndex, highlightColorIndex));
         ($("#palette .color") as any).tooltip();
         $(".status").removeClass("active");
         $(".status.SVGGenerate").addClass("complete");
     }
 }
 
-function createPaletteHtml(colorsByIndex: RGB[]) {
+function createPaletteHtml(colorsByIndex: RGB[], highlightColorIndex: number | null) {
     let html = "";
     for (let c: number = 0; c < colorsByIndex.length; c++) {
         const style = "background-color: " + `rgb(${colorsByIndex[c][0]},${colorsByIndex[c][1]},${colorsByIndex[c][2]})`;
-        html += `<div class="color" class="tooltipped" style="${style}" data-tooltip="${colorsByIndex[c][0]},${colorsByIndex[c][1]},${colorsByIndex[c][2]}">${c}</div>`;
+        const highlightClass = highlightColorIndex === c ? " highlighted" : "";
+        html += `<div class="color${highlightClass} tooltipped" data-color-index="${c}" style="${style}" data-tooltip="${colorsByIndex[c][0]},${colorsByIndex[c][1]},${colorsByIndex[c][2]}">${c}</div>`;
     }
     return $(html);
 }
@@ -231,6 +243,34 @@ export function downloadSVG() {
         dl.setAttribute("download", "paintbynumbers.svg");
         dl.click();
         */
+    }
+}
+
+export async function downloadHighlights() {
+    if (processResult == null) { return; }
+
+    const showLabels = $("#chkShowLabels").prop("checked");
+    const fill = $("#chkFillFacets").prop("checked");
+    const stroke = $("#chkShowBorders").prop("checked");
+
+    const sizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "");
+    const fontSize = parseInt($("#txtLabelFontSize").val() + "");
+    const fontColor = $("#txtLabelFontColor").val() + "";
+
+    for (let idx = 0; idx < processResult.colorsByIndex.length; idx++) {
+        const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, null, idx);
+        const serializedSvg = new XMLSerializer().serializeToString(svg);
+        const preface = '<?xml version="1.0" standalone="no"?>\r\n';
+        const svgBlob = new Blob([preface, serializedSvg], { type: "image/svg+xml;charset=utf-8" });
+        const svgUrl = URL.createObjectURL(svgBlob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = svgUrl;
+        downloadLink.download = `paintbynumbers-highlight-${idx}.svg`;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+        URL.revokeObjectURL(svgUrl);
+        await delay(0);
     }
 }
 

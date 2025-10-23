@@ -1,4 +1,4 @@
-import { downloadPalettePng, downloadPNG, downloadSVG, loadExample, process, updateOutput } from "./gui";
+import { downloadHighlights, downloadPalettePng, downloadPNG, downloadSVG, loadExample, process, updateOutput } from "./gui";
 import { Clipboard } from "./lib/clipboard";
 
 $(document).ready(function () {
@@ -40,7 +40,7 @@ $(document).ready(function () {
         }
     });
 
-    $("#chkShowLabels, #chkFillFacets, #chkShowBorders, #txtSizeMultiplier, #txtLabelFontSize, #txtLabelFontColor").change(async () => {
+    $("#chkShowLabels, #chkFillFacets, #chkShowBorders, #chkHighlightColor, #txtSizeMultiplier, #txtLabelFontSize, #txtLabelFontColor, #txtHighlightColorIndex").change(async () => {
         await updateOutput();
     });
 
@@ -56,7 +56,27 @@ $(document).ready(function () {
         downloadPalettePng();
     });
 
+    $("#btnDownloadHighlights").click(async function () {
+        await downloadHighlights();
+    });
+
+    $("#palette").on("click", ".color", async function () {
+        const colorIndex = parseInt($(this).attr("data-color-index") + "");
+        if (!isNaN(colorIndex)) {
+            $("#chkHighlightColor").prop("checked", true);
+            $("#txtHighlightColorIndex").val(colorIndex);
+            if (typeof M !== "undefined" && M.updateTextFields) {
+                M.updateTextFields();
+            }
+            await updateOutput();
+        }
+    });
+
     $("#lnkTrivial").click(() => { loadExample("imgTrivial"); return false; });
     $("#lnkSmall").click(() => { loadExample("imgSmall"); return false; });
     $("#lnkMedium").click(() => { loadExample("imgMedium"); return false; });
+
+    if (typeof M !== "undefined" && M.updateTextFields) {
+        M.updateTextFields();
+    }
 });
