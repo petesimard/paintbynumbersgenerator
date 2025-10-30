@@ -16,5 +16,9 @@
             "es2015.promise"
         ],
         "moduleResolution": "node",
+        "types": [
+            "jquery",
+            "materialize-css"
+        ]
     }
 }

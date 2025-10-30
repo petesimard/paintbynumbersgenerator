@@ -29,6 +29,83 @@ define("common", ["require", "exports"], function (require, exports) {
     }
     exports.CancellationToken = CancellationToken;
 });
+define("settings", ["require", "exports"], function (require, exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.Settings = exports.ClusteringColorSpace = void 0;
+    var ClusteringColorSpace;
+    (function (ClusteringColorSpace) {
+        ClusteringColorSpace[ClusteringColorSpace["RGB"] = 0] = "RGB";
+        ClusteringColorSpace[ClusteringColorSpace["HSL"] = 1] = "HSL";
+        ClusteringColorSpace[ClusteringColorSpace["LAB"] = 2] = "LAB";
+    })(ClusteringColorSpace || (exports.ClusteringColorSpace = ClusteringColorSpace = {}));
+    class Settings {
+        constructor() {
+            this.kMeansNrOfClusters = 16;
+            this.kMeansMinDeltaDifference = 1;
+            this.kMeansClusteringColorSpace = ClusteringColorSpace.RGB;
+            this.kMeansColorRestrictions = [];
+            this.colorAliases = {};
+            this.narrowPixelStripCleanupRuns = 3; // 3 seems like a good compromise between removing enough narrow pixel strips to convergence. This fixes e.g. https://i.imgur.com/dz4ANz1.png
+            this.removeFacetsSmallerThanNrOfPoints = 20;
+            this.removeFacetsFromLargeToSmall = true;
+            this.maximumNumberOfFacets = Number.MAX_VALUE;
+            this.nrOfTimesToHalveBorderSegments = 2;
+            this.resizeImageIfTooLarge = true;
+            this.resizeImageWidth = 1024;
+            this.resizeImageHeight = 1024;
+            this.randomSeed = new Date().getTime();
+        }
+    }
+    exports.Settings = Settings;
+});
+define("api", ["require", "exports"], function (require, exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.saveGeneration = saveGeneration;
+    exports.fetchGeneration = fetchGeneration;
+    const JSON_HEADERS = {
+        "Content-Type": "application/json",
+    };
+    function saveGeneration(payload) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const response = yield fetch("/api/generations", {
+                method: "POST",
+                headers: JSON_HEADERS,
+                body: JSON.stringify(payload),
+            });
+            if (!response.ok) {
+                const message = yield safeReadErrorMessage(response);
+                throw new Error(message !== null && message !== void 0 ? message : "Failed to persist generation");
+            }
+            return response.json();
+        });
+    }
+    function fetchGeneration(id) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const response = yield fetch(`/api/generations/${encodeURIComponent(id)}`);
+            if (!response.ok) {
+                const message = yield safeReadErrorMessage(response);
+                throw new Error(message !== null && message !== void 0 ? message : "Failed to load generation");
+            }
+            return response.json();
+        });
+    }
+    function safeReadErrorMessage(response) {
+        return __awaiter(this, void 0, void 0, function* () {
+            try {
+                const data = yield response.json();
+                if (typeof (data === null || data === void 0 ? void 0 : data.message) === "string") {
+                    return data.message;
+                }
+                return null;
+            }
+            catch (err) {
+                return response.statusText || null;
+            }
+        });
+    }
+});
 define("random", ["require", "exports"], function (require, exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -269,36 +346,6 @@ define("lib/colorconversion", ["require", "exports"], function (require, exports
         z = (z > 0.008856) ? Math.pow(z, 1 / 3) : (7.787 * z) + 16 / 116;
         return [(116 * y) - 16, 500 * (x - y), 200 * (y - z)];
     }
-});
-define("settings", ["require", "exports"], function (require, exports) {
-    "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.Settings = exports.ClusteringColorSpace = void 0;
-    var ClusteringColorSpace;
-    (function (ClusteringColorSpace) {
-        ClusteringColorSpace[ClusteringColorSpace["RGB"] = 0] = "RGB";
-        ClusteringColorSpace[ClusteringColorSpace["HSL"] = 1] = "HSL";
-        ClusteringColorSpace[ClusteringColorSpace["LAB"] = 2] = "LAB";
-    })(ClusteringColorSpace || (exports.ClusteringColorSpace = ClusteringColorSpace = {}));
-    class Settings {
-        constructor() {
-            this.kMeansNrOfClusters = 16;
-            this.kMeansMinDeltaDifference = 1;
-            this.kMeansClusteringColorSpace = ClusteringColorSpace.RGB;
-            this.kMeansColorRestrictions = [];
-            this.colorAliases = {};
-            this.narrowPixelStripCleanupRuns = 3; // 3 seems like a good compromise between removing enough narrow pixel strips to convergence. This fixes e.g. https://i.imgur.com/dz4ANz1.png
-            this.removeFacetsSmallerThanNrOfPoints = 20;
-            this.removeFacetsFromLargeToSmall = true;
-            this.maximumNumberOfFacets = Number.MAX_VALUE;
-            this.nrOfTimesToHalveBorderSegments = 2;
-            this.resizeImageIfTooLarge = true;
-            this.resizeImageWidth = 1024;
-            this.resizeImageHeight = 1024;
-            this.randomSeed = new Date().getTime();
-        }
-    }
-    exports.Settings = Settings;
 });
 define("structs/typedarrays", ["require", "exports"], function (require, exports) {
     "use strict";
@@ -3051,13 +3098,19 @@ define("guiprocessmanager", ["require", "exports", "colorreductionmanagement", "
 /**
  * Module that provides function the GUI uses and updates the DOM accordingly
  */
-define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"], function (require, exports, common_8, guiprocessmanager_1, settings_2) {
+define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", "api"], function (require, exports, common_8, guiprocessmanager_1, settings_2, api_1) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.time = time;
     exports.timeEnd = timeEnd;
     exports.log = log;
+    exports.setCurrentGenerationId = setCurrentGenerationId;
+    exports.getCurrentGenerationId = getCurrentGenerationId;
     exports.parseSettings = parseSettings;
+    exports.applySettingsToUI = applySettingsToUI;
+    exports.applyOutputOptionsToUI = applyOutputOptionsToUI;
+    exports.loadImageFromUrl = loadImageFromUrl;
+    exports.restoreSavedGeneration = restoreSavedGeneration;
     exports.process = process;
     exports.updateOutput = updateOutput;
     exports.downloadPalettePng = downloadPalettePng;
@@ -3067,6 +3120,7 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"],
     exports.loadExample = loadExample;
     let processResult = null;
     let cancellationToken = new common_8.CancellationToken();
+    let currentGenerationId = null;
     const timers = {};
     function time(name) {
         console.time(name);
@@ -3080,6 +3134,23 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"],
     }
     function log(str) {
         $("#log").append("<br/><span>" + str + "</span>");
+    }
+    function setCurrentGenerationId(id) {
+        currentGenerationId = id;
+        updateBrowserUrl(id);
+    }
+    function getCurrentGenerationId() {
+        return currentGenerationId;
+    }
+    function updateBrowserUrl(id) {
+        const url = new URL(window.location.href);
+        if (id && id.length > 0) {
+            url.searchParams.set("id", id);
+        }
+        else {
+            url.searchParams.delete("id");
+        }
+        window.history.replaceState({}, "", url.toString());
     }
     function parseSettings() {
         const settings = new settings_2.Settings();
@@ -3140,10 +3211,305 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"],
         }
         return settings;
     }
-    function process() {
+    function applySettingsToUI(saved) {
+        if (typeof saved.kMeansClusteringColorSpace === "number") {
+            $("#optColorSpaceRGB").prop("checked", saved.kMeansClusteringColorSpace === settings_2.ClusteringColorSpace.RGB);
+            $("#optColorSpaceHSL").prop("checked", saved.kMeansClusteringColorSpace === settings_2.ClusteringColorSpace.HSL);
+            $("#optColorSpaceLAB").prop("checked", saved.kMeansClusteringColorSpace === settings_2.ClusteringColorSpace.LAB);
+        }
+        if (typeof saved.removeFacetsFromLargeToSmall === "boolean") {
+            $("#optFacetRemovalLargestToSmallest").prop("checked", saved.removeFacetsFromLargeToSmall);
+            $("#optFacetRemovalSmallestToLargest").prop("checked", !saved.removeFacetsFromLargeToSmall);
+        }
+        if (typeof saved.randomSeed === "number" && !isNaN(saved.randomSeed)) {
+            $("#txtRandomSeed").val(saved.randomSeed.toString());
+        }
+        if (typeof saved.kMeansNrOfClusters === "number" && !isNaN(saved.kMeansNrOfClusters)) {
+            $("#txtNrOfClusters").val(saved.kMeansNrOfClusters.toString());
+        }
+        if (typeof saved.kMeansMinDeltaDifference === "number" && !isNaN(saved.kMeansMinDeltaDifference)) {
+            $("#txtClusterPrecision").val(saved.kMeansMinDeltaDifference.toString());
+        }
+        if (typeof saved.removeFacetsSmallerThanNrOfPoints === "number" && !isNaN(saved.removeFacetsSmallerThanNrOfPoints)) {
+            $("#txtRemoveFacetsSmallerThan").val(saved.removeFacetsSmallerThanNrOfPoints.toString());
+        }
+        if (typeof saved.maximumNumberOfFacets === "number" && !isNaN(saved.maximumNumberOfFacets)) {
+            $("#txtMaximumNumberOfFacets").val(saved.maximumNumberOfFacets.toString());
+        }
+        if (typeof saved.nrOfTimesToHalveBorderSegments === "number" && !isNaN(saved.nrOfTimesToHalveBorderSegments)) {
+            $("#txtNrOfTimesToHalveBorderSegments").val(saved.nrOfTimesToHalveBorderSegments.toString());
+        }
+        if (typeof saved.narrowPixelStripCleanupRuns === "number" && !isNaN(saved.narrowPixelStripCleanupRuns)) {
+            $("#txtNarrowPixelStripCleanupRuns").val(saved.narrowPixelStripCleanupRuns.toString());
+        }
+        if (typeof saved.resizeImageIfTooLarge === "boolean") {
+            $("#chkResizeImage").prop("checked", saved.resizeImageIfTooLarge);
+        }
+        if (typeof saved.resizeImageWidth === "number" && !isNaN(saved.resizeImageWidth)) {
+            $("#txtResizeWidth").val(saved.resizeImageWidth.toString());
+        }
+        if (typeof saved.resizeImageHeight === "number" && !isNaN(saved.resizeImageHeight)) {
+            $("#txtResizeHeight").val(saved.resizeImageHeight.toString());
+        }
+        if (Array.isArray(saved.kMeansColorRestrictions)) {
+            const lines = [];
+            for (const restriction of saved.kMeansColorRestrictions) {
+                if (Array.isArray(restriction)) {
+                    lines.push(restriction.join(","));
+                }
+                else if (typeof restriction === "string") {
+                    lines.push(restriction);
+                }
+            }
+            if (lines.length > 0) {
+                $("#txtKMeansColorRestrictions").val(lines.join("\n"));
+            }
+        }
+        if (typeof M !== "undefined" && M.updateTextFields) {
+            M.updateTextFields();
+        }
+    }
+    function applyOutputOptionsToUI(options) {
+        var _a, _b;
+        $("#chkShowLabels").prop("checked", !!options.showLabels);
+        $("#chkFillFacets").prop("checked", !!options.fillFacets);
+        $("#chkShowBorders").prop("checked", !!options.showBorders);
+        if (typeof options.sizeMultiplier === "number" && !isNaN(options.sizeMultiplier)) {
+            $("#txtSizeMultiplier").val(options.sizeMultiplier.toString());
+        }
+        if (typeof options.fontSize === "number" && !isNaN(options.fontSize)) {
+            $("#txtLabelFontSize").val(options.fontSize.toString());
+        }
+        if (typeof options.fontColor === "string") {
+            $("#txtLabelFontColor").val(options.fontColor);
+        }
+        const highlightEnabled = !!((_a = options.highlight) === null || _a === void 0 ? void 0 : _a.enabled);
+        $("#chkHighlightColor").prop("checked", highlightEnabled);
+        if (highlightEnabled && typeof ((_b = options.highlight) === null || _b === void 0 ? void 0 : _b.colorIndex) === "number" && !isNaN(options.highlight.colorIndex)) {
+            $("#txtHighlightColorIndex").val(options.highlight.colorIndex.toString());
+        }
+        else {
+            $("#txtHighlightColorIndex").val("");
+        }
+        if (typeof M !== "undefined" && M.updateTextFields) {
+            M.updateTextFields();
+        }
+    }
+    function collectOutputOptions() {
+        const showLabels = $("#chkShowLabels").prop("checked");
+        const fillFacets = $("#chkFillFacets").prop("checked");
+        const showBorders = $("#chkShowBorders").prop("checked");
+        const parsedSizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "", 10);
+        const parsedFontSize = parseInt($("#txtLabelFontSize").val() + "", 10);
+        const fontColor = $("#txtLabelFontColor").val() + "";
+        const highlightEnabled = $("#chkHighlightColor").prop("checked");
+        const parsedHighlightIndex = parseInt($("#txtHighlightColorIndex").val() + "", 10);
+        return {
+            showLabels,
+            fillFacets,
+            showBorders,
+            sizeMultiplier: isNaN(parsedSizeMultiplier) ? 1 : parsedSizeMultiplier,
+            fontSize: isNaN(parsedFontSize) ? 50 : parsedFontSize,
+            fontColor,
+            highlight: {
+                enabled: highlightEnabled,
+                colorIndex: highlightEnabled && !isNaN(parsedHighlightIndex) ? parsedHighlightIndex : null,
+            },
+        };
+    }
+    function persistGeneration(settings) {
         return __awaiter(this, void 0, void 0, function* () {
+            if (processResult == null) {
+                return null;
+            }
+            const rawSvgElement = $("#svgContainer svg").get(0);
+            const canvas = document.getElementById("canvas");
+            if (!rawSvgElement || !canvas || canvas.width === 0 || canvas.height === 0) {
+                return null;
+            }
+            if (!(rawSvgElement instanceof SVGSVGElement)) {
+                log("Unable to persist output because SVG element is missing");
+                return null;
+            }
+            const svgElement = rawSvgElement;
+            const serializer = new XMLSerializer();
+            const serializedSvg = serializer.serializeToString(svgElement);
+            const svgContent = '<?xml version="1.0" standalone="no"?>\r\n' + serializedSvg;
+            let inputImageDataUrl;
             try {
-                const settings = parseSettings();
+                inputImageDataUrl = canvas.toDataURL("image/png");
+            }
+            catch (err) {
+                log("Unable to capture canvas for persistence");
+                console.error(err);
+                return null;
+            }
+            const payload = {
+                settings: serializeSettings(settings),
+                outputOptions: collectOutputOptions(),
+                svg: svgContent,
+                inputImageDataUrl,
+                palette: serializePalette(processResult.colorsByIndex),
+            };
+            try {
+                const record = yield (0, api_1.saveGeneration)(payload);
+                log("Saved generation with ID: " + record.id);
+                return record;
+            }
+            catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                log("Error persisting generation: " + message);
+                console.error(err);
+                return null;
+            }
+        });
+    }
+    function serializeSettings(settings) {
+        return JSON.parse(JSON.stringify(settings));
+    }
+    function serializePalette(colors) {
+        return colors.map((color) => [color[0], color[1], color[2]]);
+    }
+    function loadImageFromUrl(src) {
+        return __awaiter(this, void 0, void 0, function* () {
+            yield new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => {
+                    const canvas = document.getElementById("canvas");
+                    const ctx = canvas.getContext("2d");
+                    const width = image.naturalWidth || image.width;
+                    const height = image.naturalHeight || image.height;
+                    canvas.width = width;
+                    canvas.height = height;
+                    ctx.drawImage(image, 0, 0);
+                    resolve();
+                };
+                image.onerror = () => {
+                    reject(new Error("Unable to load saved image"));
+                };
+                image.crossOrigin = "anonymous";
+                image.src = src;
+            });
+        });
+    }
+    function restoreSavedGeneration(record) {
+        return __awaiter(this, void 0, void 0, function* () {
+            cancellationToken.isCancelled = true;
+            cancellationToken = new common_8.CancellationToken();
+            processResult = null;
+            const svgContainer = $("#svgContainer");
+            const paletteContainer = $("#palette");
+            let palette = Array.isArray(record.palette) ? record.palette : [];
+            if ((!palette || palette.length === 0) && record.palettePath) {
+                try {
+                    const response = yield fetch(record.palettePath);
+                    if (response.ok) {
+                        const data = yield response.json();
+                        if (Array.isArray(data)) {
+                            palette = data;
+                        }
+                    }
+                }
+                catch (err) {
+                    console.warn("Unable to fetch palette file", err);
+                }
+            }
+            try {
+                if (Array.isArray(record.outputs) && record.outputs.length > 0) {
+                    const response = yield fetch(record.outputs[0]);
+                    if (!response.ok) {
+                        throw new Error(`Unable to load saved SVG (${response.status})`);
+                    }
+                    const svgText = yield response.text();
+                    const parser = new DOMParser();
+                    const svgDocument = parser.parseFromString(svgText, "image/svg+xml");
+                    const parsedSvg = svgDocument.documentElement;
+                    if (parsedSvg && parsedSvg instanceof SVGSVGElement) {
+                        const importedSvg = document.importNode(parsedSvg, true);
+                        svgContainer.empty().append(importedSvg);
+                    }
+                    else {
+                        throw new Error("Invalid SVG payload");
+                    }
+                }
+                else {
+                    svgContainer.empty();
+                }
+            }
+            catch (err) {
+                svgContainer.empty();
+                const message = err instanceof Error ? err.message : String(err);
+                log("Unable to load saved SVG: " + message);
+                console.error(err);
+            }
+            paletteContainer.empty();
+            let normalizedPalette = [];
+            if (Array.isArray(palette) && palette.length > 0) {
+                normalizedPalette = palette
+                    .filter((entry) => Array.isArray(entry) && entry.length === 3)
+                    .map((entry) => [Number(entry[0]), Number(entry[1]), Number(entry[2])]);
+            }
+            if (normalizedPalette.length === 0) {
+                const svgElement = svgContainer.find('svg').get(0);
+                normalizedPalette = derivePaletteFromSvg(svgElement);
+            }
+            if (normalizedPalette.length > 0) {
+                paletteContainer.append(createPaletteHtml(normalizedPalette, null));
+                $("#palette .color").tooltip();
+            }
+            else {
+                log("Palette data unavailable for this generation. Re-run the process to regenerate swatches.");
+            }
+            const tabsOutputEl = document.getElementById("tabsOutput");
+            if (typeof M !== "undefined" && tabsOutputEl) {
+                const tabsOutput = M.Tabs.getInstance(tabsOutputEl);
+                if (tabsOutput) {
+                    tabsOutput.select("output-pane");
+                }
+            }
+            $(".status").removeClass("active").removeClass("complete");
+            $(".status.SVGGenerate").addClass("complete");
+            $("#statusSVGGenerate").css("width", "100%");
+        });
+    }
+    function derivePaletteFromSvg(svgElement) {
+        if (!svgElement) {
+            return [];
+        }
+        const rgbRegex = /^rgb\((\d+),(\d+),(\d+)\)$/i;
+        const paletteMap = new Map();
+        const paths = svgElement.querySelectorAll('path');
+        paths.forEach((path) => {
+            let color = path.getAttribute('fill');
+            if ((!color || color === 'none') && path.style && path.style.fill) {
+                color = path.style.fill;
+            }
+            if (!color || color === 'none') {
+                const styleAttr = path.getAttribute('style');
+                if (styleAttr) {
+                    const fillMatch = styleAttr.match(/fill\s*:\s*([^;]+)/i);
+                    if (fillMatch) {
+                        color = fillMatch[1].trim();
+                    }
+                }
+            }
+            if (!color || color === 'none') {
+                return;
+            }
+            const match = color.match(rgbRegex);
+            if (match) {
+                const key = match[0];
+                if (!paletteMap.has(key)) {
+                    paletteMap.set(key, [Number(match[1]), Number(match[2]), Number(match[3])]);
+                }
+            }
+        });
+        return Array.from(paletteMap.values());
+    }
+    function process() {
+        return __awaiter(this, arguments, void 0, function* (persist = true) {
+            try {
+                const settings = ensureRandomSeed(parseSettings());
                 // cancel old process & create new
                 cancellationToken.isCancelled = true;
                 cancellationToken = new common_8.CancellationToken();
@@ -3151,6 +3517,12 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"],
                 yield updateOutput();
                 const tabsOutput = M.Tabs.getInstance(document.getElementById("tabsOutput"));
                 tabsOutput.select("output-pane");
+                if (persist) {
+                    const record = yield persistGeneration(settings);
+                    if (record !== null) {
+                        setCurrentGenerationId(record.id);
+                    }
+                }
             }
             catch (e) {
                 if (e instanceof Error) {
@@ -3161,6 +3533,17 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"],
                 }
             }
         });
+    }
+    function ensureRandomSeed(settings) {
+        const needsSeed = !Number.isFinite(settings.randomSeed) || settings.randomSeed === 0;
+        if (needsSeed) {
+            settings.randomSeed = Math.floor(Date.now());
+            $("#txtRandomSeed").val(settings.randomSeed.toString());
+            if (typeof M !== "undefined" && M.updateTextFields) {
+                M.updateTextFields();
+            }
+        }
+        return settings;
     }
     function updateOutput() {
         return __awaiter(this, void 0, void 0, function* () {
@@ -3256,8 +3639,9 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings"],
         dl.click();
     }
     function downloadPNG() {
-        if ($("#svgContainer svg").length > 0) {
-            saveSvgAsPng($("#svgContainer svg").get(0), "paintbynumbers.png");
+        const svgNode = $("#svgContainer svg").get(0);
+        if (svgNode) {
+            saveSvgAsPng(svgNode, "paintbynumbers.png");
         }
     }
     function downloadSVG() {
@@ -3471,80 +3855,107 @@ define("lib/clipboard", ["require", "exports"], function (require, exports) {
     }
     exports.Clipboard = Clipboard;
 });
-define("main", ["require", "exports", "gui", "lib/clipboard"], function (require, exports, gui_2, clipboard_1) {
+define("main", ["require", "exports", "gui", "lib/clipboard", "api"], function (require, exports, gui_2, clipboard_1, api_2) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     $(document).ready(function () {
-        $(".tabs").tabs();
-        $(".tooltipped").tooltip();
-        const clip = new clipboard_1.Clipboard("canvas", true);
-        $("#file").change(function (ev) {
-            const files = $("#file").get(0).files;
-            if (files !== null && files.length > 0) {
-                const reader = new FileReader();
-                reader.onloadend = function () {
-                    const img = document.createElement("img");
-                    img.onload = () => {
-                        const c = document.getElementById("canvas");
-                        const ctx = c.getContext("2d");
-                        c.width = img.naturalWidth;
-                        c.height = img.naturalHeight;
-                        ctx.drawImage(img, 0, 0);
+        return __awaiter(this, void 0, void 0, function* () {
+            $(".tabs").tabs();
+            $(".tooltipped").tooltip();
+            const clip = new clipboard_1.Clipboard("canvas", true);
+            document.addEventListener("paste", () => {
+                (0, gui_2.setCurrentGenerationId)(null);
+            });
+            $("#file").change(function (ev) {
+                const files = $("#file").get(0).files;
+                if (files !== null && files.length > 0) {
+                    const reader = new FileReader();
+                    reader.onloadend = function () {
+                        const img = document.createElement("img");
+                        img.onload = () => {
+                            const c = document.getElementById("canvas");
+                            const ctx = c.getContext("2d");
+                            c.width = img.naturalWidth;
+                            c.height = img.naturalHeight;
+                            ctx.drawImage(img, 0, 0);
+                            (0, gui_2.setCurrentGenerationId)(null);
+                        };
+                        img.onerror = () => {
+                            alert("Unable to load image");
+                        };
+                        img.src = reader.result;
                     };
-                    img.onerror = () => {
-                        alert("Unable to load image");
-                    };
-                    img.src = reader.result;
-                };
-                reader.readAsDataURL(files[0]);
+                    reader.readAsDataURL(files[0]);
+                }
+            });
+            $("#btnProcess").click(function () {
+                return __awaiter(this, void 0, void 0, function* () {
+                    try {
+                        yield (0, gui_2.process)(true);
+                    }
+                    catch (err) {
+                        alert("Error: " + err);
+                    }
+                });
+            });
+            $("#chkShowLabels, #chkFillFacets, #chkShowBorders, #chkHighlightColor, #txtSizeMultiplier, #txtLabelFontSize, #txtLabelFontColor, #txtHighlightColorIndex").change(() => __awaiter(this, void 0, void 0, function* () {
+                yield (0, gui_2.updateOutput)();
+            }));
+            $("#btnDownloadSVG").click(function () {
+                (0, gui_2.downloadSVG)();
+            });
+            $("#btnDownloadPNG").click(function () {
+                (0, gui_2.downloadPNG)();
+            });
+            $("#btnDownloadPalettePNG").click(function () {
+                (0, gui_2.downloadPalettePng)();
+            });
+            $("#btnDownloadHighlights").click(function () {
+                return __awaiter(this, void 0, void 0, function* () {
+                    yield (0, gui_2.downloadHighlights)();
+                });
+            });
+            $("#palette").on("click", ".color", function () {
+                return __awaiter(this, void 0, void 0, function* () {
+                    const colorIndex = parseInt($(this).attr("data-color-index") + "");
+                    if (!isNaN(colorIndex)) {
+                        $("#chkHighlightColor").prop("checked", true);
+                        $("#txtHighlightColorIndex").val(colorIndex);
+                        if (typeof M !== "undefined" && M.updateTextFields) {
+                            M.updateTextFields();
+                        }
+                        yield (0, gui_2.updateOutput)();
+                    }
+                });
+            });
+            $("#lnkTrivial").click(() => { (0, gui_2.setCurrentGenerationId)(null); (0, gui_2.loadExample)("imgTrivial"); return false; });
+            $("#lnkSmall").click(() => { (0, gui_2.setCurrentGenerationId)(null); (0, gui_2.loadExample)("imgSmall"); return false; });
+            $("#lnkMedium").click(() => { (0, gui_2.setCurrentGenerationId)(null); (0, gui_2.loadExample)("imgMedium"); return false; });
+            if (typeof M !== "undefined" && M.updateTextFields) {
+                M.updateTextFields();
             }
-        });
-        (0, gui_2.loadExample)("imgSmall");
-        $("#btnProcess").click(function () {
-            return __awaiter(this, void 0, void 0, function* () {
+            const searchParams = new URLSearchParams(window.location.search);
+            const generationId = searchParams.get("id");
+            if (generationId) {
                 try {
-                    yield (0, gui_2.process)();
+                    const record = yield (0, api_2.fetchGeneration)(generationId);
+                    (0, gui_2.setCurrentGenerationId)(record.id);
+                    (0, gui_2.applySettingsToUI)(record.settings);
+                    (0, gui_2.applyOutputOptionsToUI)(record.outputOptions);
+                    yield (0, gui_2.loadImageFromUrl)(record.inputImagePath);
+                    yield (0, gui_2.restoreSavedGeneration)(record);
+                    (0, gui_2.log)("Restored generation " + record.id);
                 }
                 catch (err) {
-                    alert("Error: " + err);
+                    const message = err instanceof Error ? err.message : String(err);
+                    (0, gui_2.log)("Unable to restore generation: " + message);
+                    console.error(err);
+                    (0, gui_2.loadExample)("imgSmall");
                 }
-            });
+            }
+            else {
+                (0, gui_2.loadExample)("imgSmall");
+            }
         });
-        $("#chkShowLabels, #chkFillFacets, #chkShowBorders, #chkHighlightColor, #txtSizeMultiplier, #txtLabelFontSize, #txtLabelFontColor, #txtHighlightColorIndex").change(() => __awaiter(this, void 0, void 0, function* () {
-            yield (0, gui_2.updateOutput)();
-        }));
-        $("#btnDownloadSVG").click(function () {
-            (0, gui_2.downloadSVG)();
-        });
-        $("#btnDownloadPNG").click(function () {
-            (0, gui_2.downloadPNG)();
-        });
-        $("#btnDownloadPalettePNG").click(function () {
-            (0, gui_2.downloadPalettePng)();
-        });
-        $("#btnDownloadHighlights").click(function () {
-            return __awaiter(this, void 0, void 0, function* () {
-                yield (0, gui_2.downloadHighlights)();
-            });
-        });
-        $("#palette").on("click", ".color", function () {
-            return __awaiter(this, void 0, void 0, function* () {
-                const colorIndex = parseInt($(this).attr("data-color-index") + "");
-                if (!isNaN(colorIndex)) {
-                    $("#chkHighlightColor").prop("checked", true);
-                    $("#txtHighlightColorIndex").val(colorIndex);
-                    if (typeof M !== "undefined" && M.updateTextFields) {
-                        M.updateTextFields();
-                    }
-                    yield (0, gui_2.updateOutput)();
-                }
-            });
-        });
-        $("#lnkTrivial").click(() => { (0, gui_2.loadExample)("imgTrivial"); return false; });
-        $("#lnkSmall").click(() => { (0, gui_2.loadExample)("imgSmall"); return false; });
-        $("#lnkMedium").click(() => { (0, gui_2.loadExample)("imgMedium"); return false; });
-        if (typeof M !== "undefined" && M.updateTextFields) {
-            M.updateTextFields();
-        }
     });
 });

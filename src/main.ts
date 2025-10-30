@@ -1,12 +1,16 @@
-import { downloadHighlights, downloadPalettePng, downloadPNG, downloadSVG, loadExample, process, updateOutput } from "./gui";
+import { downloadHighlights, downloadPalettePng, downloadPNG, downloadSVG, loadExample, process, updateOutput, applyOutputOptionsToUI, applySettingsToUI, loadImageFromUrl, setCurrentGenerationId, log, restoreSavedGeneration } from "./gui";
 import { Clipboard } from "./lib/clipboard";
+import { fetchGeneration } from "./api";
 
-$(document).ready(function () {
+$(document).ready(async function () {
 
     $(".tabs").tabs();
     $(".tooltipped").tooltip();
 
     const clip = new Clipboard("canvas", true);
+    document.addEventListener("paste", () => {
+        setCurrentGenerationId(null);
+    });
 
     $("#file").change(function (ev) {
         const files = (<HTMLInputElement>$("#file").get(0)).files;
@@ -20,6 +24,7 @@ $(document).ready(function () {
                     c.width = img.naturalWidth;
                     c.height = img.naturalHeight;
                     ctx.drawImage(img, 0, 0);
+                    setCurrentGenerationId(null);
                 };
                 img.onerror = () => {
                     alert("Unable to load image");
@@ -30,11 +35,9 @@ $(document).ready(function () {
         }
     });
 
-    loadExample("imgSmall");
-
     $("#btnProcess").click(async function () {
         try {
-            await process();
+            await process(true);
         } catch (err) {
             alert("Error: " + err);
         }
@@ -72,11 +75,32 @@ $(document).ready(function () {
         }
     });
 
-    $("#lnkTrivial").click(() => { loadExample("imgTrivial"); return false; });
-    $("#lnkSmall").click(() => { loadExample("imgSmall"); return false; });
-    $("#lnkMedium").click(() => { loadExample("imgMedium"); return false; });
+    $("#lnkTrivial").click(() => { setCurrentGenerationId(null); loadExample("imgTrivial"); return false; });
+    $("#lnkSmall").click(() => { setCurrentGenerationId(null); loadExample("imgSmall"); return false; });
+    $("#lnkMedium").click(() => { setCurrentGenerationId(null); loadExample("imgMedium"); return false; });
 
     if (typeof M !== "undefined" && M.updateTextFields) {
         M.updateTextFields();
+    }
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const generationId = searchParams.get("id");
+    if (generationId) {
+        try {
+            const record = await fetchGeneration(generationId);
+            setCurrentGenerationId(record.id);
+            applySettingsToUI(record.settings);
+            applyOutputOptionsToUI(record.outputOptions);
+            await loadImageFromUrl(record.inputImagePath);
+            await restoreSavedGeneration(record);
+            log("Restored generation " + record.id);
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            log("Unable to restore generation: " + message);
+            console.error(err);
+            loadExample("imgSmall");
+        }
+    } else {
+        loadExample("imgSmall");
     }
 });

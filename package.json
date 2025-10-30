@@ -7,7 +7,7 @@
     "build:cli": "tsc -p tsconfig.cli.json",
     "cli": "npm run build:cli && node cli-dist/src-cli/main.js -i james.png -o cli-dist/james-output.svg -c src-cli/settings.json",
     "lite": "lite-server --port 10001",
-    "start": "npm run lite"
+    "start": "node server/index.js"
   },
   "author": "drake7707",
   "devDependencies": {
@@ -19,7 +19,9 @@
     "@types/jquery": "^3.3.31",
     "@types/materialize-css": "^1.0.6",
     "@types/minimist": "^1.2.0",
+    "better-sqlite3": "^12.4.1",
     "canvas": "^2.11.2",
+    "express": "^4.19.2",
     "minimist": "^1.2.3"
   }
 }
