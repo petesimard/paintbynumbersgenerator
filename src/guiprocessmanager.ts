@@ -302,6 +302,7 @@ export class GUIProcessManager {
         addColorLabels: boolean,
         fontSize: number = 50,
         fontColor: string = "black",
+        borderColor: string = "#000",
         onUpdate: ((progress: number) => void) | null = null,
         highlightColorIndex: number | null = null
     ) {
@@ -352,7 +353,7 @@ export class GUIProcessManager {
                 svgPath.setAttribute("d", pathData);
 
                 if (stroke) {
-                    svgPath.style.stroke = "#000";
+                    svgPath.style.stroke = borderColor || "#000";
                 } else {
                     // make the border the same color as the fill color if there is no border stroke
                     // to not have gaps in between facets

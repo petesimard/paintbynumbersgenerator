@@ -185,6 +185,9 @@ export function applyOutputOptionsToUI(options: OutputOptions) {
     if (typeof options.fontColor === "string") {
         $("#txtLabelFontColor").val(options.fontColor);
     }
+    if (typeof (options as any).borderColor === "string") {
+        $("#txtBorderColor").val((options as any).borderColor);
+    }
 
     const highlightEnabled = !!options.highlight?.enabled;
     $("#chkHighlightColor").prop("checked", highlightEnabled);
@@ -207,6 +210,7 @@ function collectOutputOptions(): OutputOptions {
     const parsedSizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "", 10);
     const parsedFontSize = parseInt($("#txtLabelFontSize").val() + "", 10);
     const fontColor = $("#txtLabelFontColor").val() + "";
+    const borderColor = $("#txtBorderColor").val() + "";
 
     const highlightEnabled = $("#chkHighlightColor").prop("checked");
     const parsedHighlightIndex = parseInt($("#txtHighlightColorIndex").val() + "", 10);
@@ -218,6 +222,7 @@ function collectOutputOptions(): OutputOptions {
         sizeMultiplier: isNaN(parsedSizeMultiplier) ? 1 : parsedSizeMultiplier,
         fontSize: isNaN(parsedFontSize) ? 50 : parsedFontSize,
         fontColor,
+        borderColor,
         highlight: {
             enabled: highlightEnabled,
             colorIndex: highlightEnabled && !isNaN(parsedHighlightIndex) ? parsedHighlightIndex : null,
@@ -477,6 +482,7 @@ export async function updateOutput() {
         const fontSize = parseInt($("#txtLabelFontSize").val() + "");
 
         const fontColor = $("#txtLabelFontColor").val() + "";
+        const borderColor = $("#txtBorderColor").val() + "";
 
         let highlightColorIndex: number | null = null;
         const highlightEnabled = $("#chkHighlightColor").prop("checked");
@@ -494,7 +500,7 @@ export async function updateOutput() {
         $(".status.SVGGenerate").removeClass("complete");
         $(".status.SVGGenerate").addClass("active");
 
-        const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, (progress) => {
+        const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, borderColor, (progress) => {
             if (cancellationToken.isCancelled) { throw new Error("Cancelled"); }
             $("#statusSVGGenerate").css("width", Math.round(progress * 100) + "%");
         }, highlightColorIndex);
@@ -616,9 +622,10 @@ export async function downloadHighlights() {
     const sizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "");
     const fontSize = parseInt($("#txtLabelFontSize").val() + "");
     const fontColor = $("#txtLabelFontColor").val() + "";
+    const borderColor = $("#txtBorderColor").val() + "";
 
     for (let idx = 0; idx < processResult.colorsByIndex.length; idx++) {
-        const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, null, idx);
+        const svg = await GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, borderColor, null, idx);
         const serializedSvg = new XMLSerializer().serializeToString(svg);
         const preface = '<?xml version="1.0" standalone="no"?>\r\n';
         const svgBlob = new Blob([preface, serializedSvg], { type: "image/svg+xml;charset=utf-8" });

@@ -8,6 +8,7 @@ export interface OutputOptions {
     sizeMultiplier: number;
     fontSize: number;
     fontColor: string;
+    borderColor: string;
     highlight: {
         enabled: boolean;
         colorIndex: number | null;

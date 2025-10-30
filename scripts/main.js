@@ -2959,7 +2959,7 @@ define("guiprocessmanager", ["require", "exports", "colorreductionmanagement", "
          *  Creates a vector based SVG image of the facets with the given configuration
          */
         static createSVG(facetResult_1, colorsByIndex_1, sizeMultiplier_1, fill_2, stroke_1, addColorLabels_1) {
-            return __awaiter(this, arguments, void 0, function* (facetResult, colorsByIndex, sizeMultiplier, fill, stroke, addColorLabels, fontSize = 50, fontColor = "black", onUpdate = null, highlightColorIndex = null) {
+            return __awaiter(this, arguments, void 0, function* (facetResult, colorsByIndex, sizeMultiplier, fill, stroke, addColorLabels, fontSize = 50, fontColor = "black", borderColor = "#000", onUpdate = null, highlightColorIndex = null) {
                 const xmlns = "http://www.w3.org/2000/svg";
                 const svg = document.createElementNS(xmlns, "svg");
                 svg.setAttribute("width", sizeMultiplier * facetResult.width + "");
@@ -3002,7 +3002,7 @@ define("guiprocessmanager", ["require", "exports", "colorreductionmanagement", "
                         // Set path's data
                         svgPath.setAttribute("d", pathData);
                         if (stroke) {
-                            svgPath.style.stroke = "#000";
+                            svgPath.style.stroke = borderColor || "#000";
                         }
                         else {
                             // make the border the same color as the fill color if there is no border stroke
@@ -3283,6 +3283,9 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", 
         if (typeof options.fontColor === "string") {
             $("#txtLabelFontColor").val(options.fontColor);
         }
+        if (typeof options.borderColor === "string") {
+            $("#txtBorderColor").val(options.borderColor);
+        }
         const highlightEnabled = !!((_a = options.highlight) === null || _a === void 0 ? void 0 : _a.enabled);
         $("#chkHighlightColor").prop("checked", highlightEnabled);
         if (highlightEnabled && typeof ((_b = options.highlight) === null || _b === void 0 ? void 0 : _b.colorIndex) === "number" && !isNaN(options.highlight.colorIndex)) {
@@ -3302,6 +3305,7 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", 
         const parsedSizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "", 10);
         const parsedFontSize = parseInt($("#txtLabelFontSize").val() + "", 10);
         const fontColor = $("#txtLabelFontColor").val() + "";
+        const borderColor = $("#txtBorderColor").val() + "";
         const highlightEnabled = $("#chkHighlightColor").prop("checked");
         const parsedHighlightIndex = parseInt($("#txtHighlightColorIndex").val() + "", 10);
         return {
@@ -3311,6 +3315,7 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", 
             sizeMultiplier: isNaN(parsedSizeMultiplier) ? 1 : parsedSizeMultiplier,
             fontSize: isNaN(parsedFontSize) ? 50 : parsedFontSize,
             fontColor,
+            borderColor,
             highlight: {
                 enabled: highlightEnabled,
                 colorIndex: highlightEnabled && !isNaN(parsedHighlightIndex) ? parsedHighlightIndex : null,
@@ -3554,6 +3559,7 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", 
                 const sizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "");
                 const fontSize = parseInt($("#txtLabelFontSize").val() + "");
                 const fontColor = $("#txtLabelFontColor").val() + "";
+                const borderColor = $("#txtBorderColor").val() + "";
                 let highlightColorIndex = null;
                 const highlightEnabled = $("#chkHighlightColor").prop("checked");
                 if (highlightEnabled) {
@@ -3568,7 +3574,7 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", 
                 $("#statusSVGGenerate").css("width", "0%");
                 $(".status.SVGGenerate").removeClass("complete");
                 $(".status.SVGGenerate").addClass("active");
-                const svg = yield guiprocessmanager_1.GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, (progress) => {
+                const svg = yield guiprocessmanager_1.GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, borderColor, (progress) => {
                     if (cancellationToken.isCancelled) {
                         throw new Error("Cancelled");
                     }
@@ -3680,8 +3686,9 @@ define("gui", ["require", "exports", "common", "guiprocessmanager", "settings", 
             const sizeMultiplier = parseInt($("#txtSizeMultiplier").val() + "");
             const fontSize = parseInt($("#txtLabelFontSize").val() + "");
             const fontColor = $("#txtLabelFontColor").val() + "";
+            const borderColor = $("#txtBorderColor").val() + "";
             for (let idx = 0; idx < processResult.colorsByIndex.length; idx++) {
-                const svg = yield guiprocessmanager_1.GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, null, idx);
+                const svg = yield guiprocessmanager_1.GUIProcessManager.createSVG(processResult.facetResult, processResult.colorsByIndex, sizeMultiplier, fill, stroke, showLabels, fontSize, fontColor, borderColor, null, idx);
                 const serializedSvg = new XMLSerializer().serializeToString(svg);
                 const preface = '<?xml version="1.0" standalone="no"?>\r\n';
                 const svgBlob = new Blob([preface, serializedSvg], { type: "image/svg+xml;charset=utf-8" });
