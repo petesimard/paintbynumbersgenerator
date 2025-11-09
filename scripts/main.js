@@ -3057,16 +3057,25 @@ define("guiprocessmanager", ["require", "exports", "colorreductionmanagement", "
                         // so I don't know why you would hide them
                         if (addColorLabels) {
                             const txt = document.createElementNS(xmlns, "text");
-                            txt.setAttribute("font-family", "Tahoma");
+                            txt.setAttribute("font-family", "Verdana");
+                            txt.setAttribute("font-weight", "bold");
                             const nrOfDigits = (f.color + "").length;
-                            txt.setAttribute("font-size", (fontSize / nrOfDigits) + "");
+                            txt.setAttribute("font-size", (fontSize) + "");
                             txt.setAttribute("dominant-baseline", "middle");
                             txt.setAttribute("text-anchor", "middle");
                             txt.setAttribute("fill", fontColor);
                             txt.textContent = f.color + "";
                             const subsvg = document.createElementNS(xmlns, "svg");
-                            subsvg.setAttribute("width", f.labelBounds.width * sizeMultiplier + "");
-                            subsvg.setAttribute("height", f.labelBounds.height * sizeMultiplier + "");
+                            var w = f.labelBounds.width * sizeMultiplier;
+                            var h = f.labelBounds.height * sizeMultiplier;
+                            if (w > 40) {
+                                w = 40;
+                            }
+                            if (h > 40) {
+                                h = 40;
+                            }
+                            subsvg.setAttribute("width", w + "");
+                            subsvg.setAttribute("height", h + "");
                             subsvg.setAttribute("overflow", "visible");
                             subsvg.setAttribute("viewBox", "-50 -50 100 100");
                             subsvg.setAttribute("preserveAspectRatio", "xMidYMid meet");
